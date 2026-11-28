@@ -46,7 +46,7 @@ Load `conversation-protocol/summary` (core does not call `generate`). When the n
 
 ### Compaction
 
-`(compact-turns memory turns &key backend)` → `(values new-turns compacted-p)` shrinks TURNS **now**, whatever the memory's usual limits say. An agent calls it when the prompt overflows the context window or crosses a token threshold. The base memory compacts nothing. `summary-memory`:
+`(compact-turns memory turns &key backend instructions)` → `(values new-turns compacted-p)` shrinks TURNS **now**, whatever the memory's usual limits say. An agent calls it when the prompt overflows the context window or crosses a token threshold. The base memory compacts nothing. `:instructions` (0.5.0) is added to the summary instructions for this call only (manual compaction: "keep the file names"). The memory's own prompt is never changed, so runs sharing it are unaffected. The generic function allows other keys: a method that does not use `:instructions` need not name it. `summary-memory`:
 
 - keeps real `:system` turns and the newest `:tail-tokens` (default 15000, at least the last turn) verbatim;
 - never opens the kept tail on a `:tool` result whose call would be summarized away (the window policy follows the same rule);

@@ -74,11 +74,15 @@
 (defgeneric clear-memory (memory &key session)
   (:documentation "Drop SESSION (default MEMORY-SESSION). Missing session is ignored."))
 
-(defgeneric compact-turns (memory turns &key backend)
+(defgeneric compact-turns (memory turns &key backend &allow-other-keys)
   (:documentation "Force MEMORY to shrink TURNS now (the prompt overflowed or
 crossed a token threshold), whatever its usual limits say.
 → (values new-turns compacted-p). BACKEND is a fallback for counting and
-summarizing when MEMORY has none. The default compacts nothing."))
+summarizing when MEMORY has none. The default compacts nothing.
+0.5.0: :INSTRUCTIONS (a string) is added to the summary instructions for
+this call only; MEMORY's own prompt and instructions are not changed. A
+method that has no use for it need not name it: the generic function allows
+other keys, so a 0.4.0 method (&key backend) still accepts the call."))
 
 (defgeneric apply-memory-policy (memory turns)
   (:documentation "Trim or otherwise rewrite TURNS before save. Buffer = identity."))
