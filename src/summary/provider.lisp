@@ -28,25 +28,33 @@
 (defun provider-compaction-memory-p (x)
   (typep x 'provider-compaction-memory))
 
-(defmethod compact-turns ((memory provider-compaction-memory) turns &key backend)
+(defmethod compact-turns ((memory provider-compaction-memory) turns &key backend instructions)
   "→ (values new-turns compacted-p). No summary from the provider (cut off,
 refused, …) is NIL: the caller goes on and compacts later. A backend without
 provider compaction uses FALLBACK on the portable turns, or signals
-LLM-PROTOCOL:LLM-UNSUPPORTED (with USE-VALUE to give new turns)."
+LLM-PROTOCOL:LLM-UNSUPPORTED (with USE-VALUE to give new turns).
+INSTRUCTIONS (0.5.0) follow the memory's own for this call only, and go to
+FALLBACK too."
+  (check-type instructions (or null string))
   (let ((b (or (provider-compaction-backend memory) backend llm-protocol:*llm-backend*))
-        (turns (llm-protocol:coerce-turns turns)))
+        (turns (llm-protocol:coerce-turns turns))
+        (combined (let ((own (provider-compaction-instructions memory)))
+                    (if (and own instructions)
+                        (format nil "~a~c~c~a" own #\Newline #\Newline instructions)
+                        (or instructions own)))))
     (cond
       ((and b (llm-protocol:backend-supports-p b :compaction))
        (multiple-value-bind (new did)
            (llm-protocol:server-compact b turns
                                         :model (provider-compaction-model memory)
                                         :tools (provider-compaction-tools memory)
-                                        :instructions (provider-compaction-instructions memory))
+                                        :instructions combined)
          (values new did)))
       ((provider-compaction-fallback memory)
        (compact-turns (provider-compaction-fallback memory)
                       (llm-protocol:portable-turns turns)
-                      :backend b))
+                      :backend b
+                      :instructions instructions))
       (t
        (restart-case
            (error 'llm-protocol:llm-unsupported

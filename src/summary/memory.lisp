@@ -211,9 +211,15 @@ result whose call was summarized away."
         (%trim-keep-to-tokens memory keep backend)
       (values (append overflow extra) trimmed))))
 
-(defun %make-summary-turn (memory overflow &optional fallback)
+(defun %make-summary-turn (memory overflow &optional fallback instructions)
+  "The summary turn for OVERFLOW. INSTRUCTIONS (0.5.0) follow MEMORY's prompt
+for this call only."
   (let* ((backend (%summary-generate-backend memory fallback))
-         (prompt (list (llm-protocol:system-turn (summary-memory-prompt memory))
+         (system (if instructions
+                     (format nil "~@[~a~]~c~c~a" (summary-memory-prompt memory)
+                             #\Newline #\Newline instructions)
+                     (summary-memory-prompt memory)))
+         (prompt (list (llm-protocol:system-turn system)
                        (llm-protocol:user-turn (render-transcript overflow))))
          (response (llm-protocol:generate backend prompt
                                           :model (summary-memory-model memory)))
@@ -238,9 +244,11 @@ result whose call was summarized away."
               turns
               (cons (%make-summary-turn memory overflow) keep))))))
 
-(defmethod compact-turns ((memory summary-memory) turns &key backend)
+(defmethod compact-turns ((memory summary-memory) turns &key backend instructions)
   "Summarize all but the newest SUMMARY-MEMORY-TAIL-TOKENS of TURNS (real
-:system turns stay). Earlier summaries fold into the new one."
+:system turns stay). Earlier summaries fold into the new one. INSTRUCTIONS
+follow the summary prompt for this call only."
+  (check-type instructions (or null string))
   (let* ((turns (llm-protocol:coerce-turns turns))
          (counter (%summary-count-backend memory backend))
          (system (remove-if-not #'%real-system-p turns))
@@ -261,6 +269,6 @@ result whose call was summarized away."
       (if (notany #'%non-system-p head)
           (values turns nil)
           (values (append system
-                          (list (%make-summary-turn memory head backend))
+                          (list (%make-summary-turn memory head backend instructions))
                           tail)
                   t)))))
