@@ -1,7 +1,7 @@
 (defsystem "conversation-protocol"
   :version "0.5.0"
   :description "CLOS conversation memory protocol for cl-stack (session store + buffer/window/token-window)"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("llm-protocol")
   :properties (:cl-repo
@@ -17,7 +17,7 @@
 (defsystem "conversation-protocol/summary"
   :version "0.5.0"
   :description "LLM summary-memory for conversation-protocol (generate isolated from core)"
-  :author "egao1980"
+  :author "Nikolai Matiushev"
   :license "MIT"
   :depends-on ("conversation-protocol" (:version "llm-protocol" "0.5.0"))
   :serial t
