@@ -1,9 +1,9 @@
 (defsystem "conversation-protocol"
-  :version "0.5.0"
+  :version "0.5.1"
   :description "CLOS conversation memory protocol for cl-stack (session store + buffer/window/token-window)"
   :author "Nikolai Matiushev"
   :license "MIT"
-  :depends-on ("llm-protocol")
+  :depends-on ((:version "llm-protocol" "0.13.0"))
   :properties (:cl-repo
                (:ci (:with ("conversation-protocol/summary"))))
   :serial t
@@ -35,7 +35,8 @@
                (:file "memory-test")
                (:file "restarts-test")
                (:file "provider-test")
-               (:file "instructions-test"))
+               (:file "instructions-test")
+               (:file "window-tools-test"))
   :perform (test-op (o c)
              (unless (symbol-call :rove :run c)
                (error "tests failed for ~A" (component-name c)))))

@@ -41,14 +41,24 @@
 
 (defun window-turns (turns window-size)
   "Keep every :system turn plus the last WINDOW-SIZE non-system turns, original order.
-   Window is turn count, not tokens."
+   Window is turn count, not tokens. 0.5.1: a window that would open with a
+   :TOOL turn reaches back to the assistant turn that made the call, so a tool
+   result never loses its call (the window may then hold a few more turns)."
   (check-type window-size (integer 0 *))
   (let ((non-sys (remove-if (lambda (tr)
                               (eq (llm-protocol:llm-turn-role tr) :system))
                             turns)))
     (if (<= (length non-sys) window-size)
         (copy-list turns)
-        (let ((keep (nthcdr (- (length non-sys) window-size) non-sys)))
+        (let* ((start (- (length non-sys) window-size))
+               (start (if (zerop window-size)
+                          start
+                          (loop while (and (plusp start)
+                                           (eq :tool (llm-protocol:llm-turn-role
+                                                      (nth start non-sys))))
+                                do (decf start)
+                                finally (return start))))
+               (keep (nthcdr start non-sys)))
           (loop for tr in turns
                 when (or (eq (llm-protocol:llm-turn-role tr) :system)
                          (member tr keep :test #'eq))
