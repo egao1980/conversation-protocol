@@ -28,6 +28,7 @@ Lispy **CLOS** conversation memory for [cl-stack](https://github.com/egao1980/cl
 
 - **Window** is **turn count**, not tokens.
 - **Token window** uses `llm-protocol:count-tokens` + `fit-turns` (`token-fit-policy` from `:max-tokens` / `:reserve`). Optional `:backend` is only for counting; a dummy `llm-backend` is used when none is bound so generate is not required.
+- **Tool exchanges stay whole (0.5.1).** `window-memory` reaches back to the assistant turn whose call a kept `:tool` result answers; `token-window-memory` (llm-protocol ≥ 0.13.0 `fit-turns`) drops a call with its results and always keeps the newest `:user` turn. A stored session never opens on a `:tool` turn.
 
 ## Summary memory
 

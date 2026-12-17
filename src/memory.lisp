@@ -99,56 +99,16 @@
                  :reserve reserve
                  :model model))
 
-(defun %llm-fn (name)
-  (let ((s (find-symbol name :llm-protocol)))
-    (and s (fboundp s) s)))
-
-(defun %heuristic-token-count (thing)
-  "CEILING of character length / 4 — same default as llm-protocol 0.3 COUNT-TOKENS."
-  (cond
-    ((null thing) 0)
-    ((stringp thing) (ceiling (length thing) 4))
-    ((llm-protocol:llm-turn-p thing)
-     (%heuristic-token-count (llm-protocol:turn-text thing)))
-    ((or (listp thing) (vectorp thing))
-     (loop for x in (if (vectorp thing) (coerce thing 'list) thing)
-           sum (%heuristic-token-count x)))
-    (t (%heuristic-token-count (princ-to-string thing)))))
-
 (defun %count-tokens (backend thing)
-  "Prefer llm-protocol:COUNT-TOKENS (0.3+). Else the /4 heuristic so 0.2.1 OCI works."
-  (let ((fn (%llm-fn "COUNT-TOKENS")))
-    (if fn
-        (funcall fn backend thing)
-        (%heuristic-token-count thing))))
+  (llm-protocol:count-tokens backend thing))
 
 (defun %fit-turns (turns backend &key max-tokens reserve)
-  "Prefer llm-protocol:FIT-TURNS. Else keep :system + drop oldest non-system."
-  (let ((fit (%llm-fn "FIT-TURNS"))
-        (make-policy (%llm-fn "MAKE-TOKEN-FIT-POLICY")))
-    (if (and fit make-policy)
-        (funcall fit turns backend
-                 :policy (funcall make-policy :max-tokens max-tokens
-                                  :reserve (or reserve 0)))
-        (let* ((turns (llm-protocol:coerce-turns turns))
-               (budget (and max-tokens (max 0 (- max-tokens (or reserve 0))))))
-          (if (null budget)
-              turns
-              (let ((kept (copy-list turns)))
-                (loop while (and (> (%count-tokens backend kept) budget)
-                                 (find-if (lambda (tr)
-                                            (not (eq (llm-protocol:llm-turn-role tr)
-                                                     :system)))
-                                          kept))
-                      do (let ((gone nil))
-                           (setf kept
-                                 (loop for tr in kept
-                                       if (and (null gone)
-                                               (not (eq (llm-protocol:llm-turn-role tr)
-                                                        :system)))
-                                         do (setf gone t)
-                                       else collect tr))))
-                kept))))))
+  "LLM-PROTOCOL:FIT-TURNS (0.13.0: drops a tool call with its results, keeps
+the newest user turn). NIL MAX-TOKENS: the model's context window."
+  (llm-protocol:fit-turns
+   turns backend
+   :policy (llm-protocol:make-token-fit-policy :max-tokens max-tokens
+                                               :reserve (or reserve 0))))
 
 (defmethod apply-memory-policy ((memory token-window-memory) turns)
   (%fit-turns turns (%token-count-backend memory)
